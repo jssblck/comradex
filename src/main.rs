@@ -276,7 +276,12 @@ enum AccountCommand {
         pool: Option<String>,
     },
     /// Open this account's browser profile on the provider's website
-    Browser { name: String },
+    Browser {
+        name: String,
+        /// Open a Claude account's usage page, which lists its limit resets and can use them
+        #[arg(long)]
+        usage: bool,
+    },
     /// Read current reset credits and their exact expiration timestamps
     ResetCredits {
         name: String,
@@ -1873,18 +1878,25 @@ async fn account_command(config_path: &Path, command: AccountCommand) -> Result<
             codex,
             pool,
         } => new_account(config_path, name, claude, codex, pool),
-        AccountCommand::Browser { name } => {
+        AccountCommand::Browser { name, usage } => {
             let config = load_config(config_path)?;
             let account = config
                 .accounts
                 .get(&name)
                 .with_context(|| format!("unknown account {name}"))?;
             let claude = managed_provider(account)?;
-            comradex::browser::AccountBrowser::prepare(config_path, &name)?
-                .open(comradex::browser::provider_url(claude))
+            let url = match (usage, claude) {
+                (false, _) => comradex::browser::provider_url(claude),
+                (true, true) => comradex::browser::CLAUDE_USAGE_URL,
+                (true, false) => bail!(
+                    "--usage is for Claude accounts; run `comradex account reset-credits {name}` instead"
+                ),
+            };
+            comradex::browser::AccountBrowser::prepare(config_path, &name)?.open(url)
         }
         AccountCommand::ResetCredits { name, json } => {
             let config = load_config(config_path)?;
+            reject_claude_resets(&config, &name)?;
             let credits = control::read_reset_credits(&state_dir(&config), &name)?;
             if json {
                 println!("{}", serde_json::to_string_pretty(&credits)?);
@@ -1904,6 +1916,7 @@ async fn account_command(config_path: &Path, command: AccountCommand) -> Result<
                 bail!("--confirm is required to consume a reset credit");
             }
             let config = load_config(config_path)?;
+            reject_claude_resets(&config, &name)?;
             let request_id = request_id.unwrap_or_else(|| {
                 let mut bytes = [0u8; 16];
                 rand::rng().fill_bytes(&mut bytes);
@@ -2275,6 +2288,17 @@ fn prompt_line(prompt: &str) -> Result<String> {
         bail!("setup cancelled (end of input)")
     }
     Ok(line.trim().to_owned())
+}
+
+/// Answered here as well as in the daemon, so the command works without one and never prints a
+/// reset request ID for a request that is not sent.
+fn reject_claude_resets(config: &Config, name: &str) -> Result<()> {
+    match config.accounts.get(name) {
+        Some(account) if account.is_claude() => {
+            Err(comradex::reset_credits::claude_resets_error(name))
+        }
+        _ => Ok(()),
+    }
 }
 
 fn managed_provider(account: &comradex::config::AccountConfig) -> Result<bool> {

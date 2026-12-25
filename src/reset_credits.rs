@@ -9,6 +9,16 @@ use crate::routing::router::{LONG_WINDOW_SECONDS, QuotaWindowStatus};
 /// Usage at which a banked reset is redeemed, so in-flight work rarely reaches the limit first.
 pub const AUTO_REDEEM_AT_PERCENT: u8 = 95;
 
+/// Anthropic reports an account's limit resets only to its own apps. It tells Comradex the
+/// account is ineligible because of the requesting "surface", which says nothing about whether
+/// resets exist, so point to the page that shows them instead of reporting none.
+pub fn claude_resets_error(account: &str) -> anyhow::Error {
+    anyhow::anyhow!(
+        "Anthropic shows Claude limit resets only in its own apps. To see or use this account's \
+         resets on claude.ai, run: comradex account browser '{account}' --usage"
+    )
+}
+
 /// Usage of the fullest long window, the quota a reset would add now, and the seconds until
 /// that window resets on its own. A reset restarts the window, forfeiting the share of it
 /// already elapsed.

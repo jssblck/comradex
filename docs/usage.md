@@ -24,6 +24,14 @@ comradex account use-reset personal --credit-id CREDIT_ID --confirm
 
 The read command fetches fresh data from the running daemon. The menu's account submenu contains **N resets available**; expanding it lists available credits with precise expiry. Clicking a credit directly opens a confirmation with Cancel selected by default. Manual redemption always names a specific account and credit, then refreshes usage. The CLI prints a request ID before submitting; if the outcome is unknown, refresh the credits and reuse that ID with `--request-id` when retrying. The menu retains the same request ID for retries during that app session. Inbound accounts must first be connected to a Codex login.
 
+These commands and the menu's reset list are for Codex accounts. Anthropic reports a Claude account's limit resets only to its own apps, so Comradex cannot list or use them. Open the account's claude.ai usage page instead, in its own [browser profile](accounts.md#account-browser-profiles):
+
+```sh
+comradex account browser ada --usage
+```
+
+**Limit resets** on that page shows what the account holds and when it expires; using one is confirmed there. The first time, sign in to claude.ai as that account. Opening the page never uses a reset.
+
 The running daemon retains the most recent reset attempt per account. Explicit retries with the original identity, credit, and request ID can reconcile a consumed credit even if it disappears from the credit list; confirmed results are returned without another consumption request. Late confirmations never clear a newer quota rejection. This retry state lasts for the daemon's lifetime.
 
 Automatic redemption is **opt-in**. Set `auto_redeem_resets = true` under `[proxy]` to let each Codex usage sweep redeem an account's soonest-expiring banked reset when its long window is at least 95% used, or when that reset expires within 24 hours. A reset restarts the window, forfeiting the part of it already elapsed, so Comradex redeems only when usage exceeds that elapsed share. It also keeps a reset that would outlive the current window when that window resets on its own within `auto_redeem_reset_buffer_hours` (default `24`); a reset that expires first is still redeemed. If the provider answers `nothing_to_reset`, it keeps the credit, and Comradex retries the account only after its usage rises, at most hourly below 100%. Automatic attempts share the manual attempts' lock and retry state; an uncertain attempt is retried with its original credit and request ID at most every 15 minutes, and its request ID is logged so a manual retry can settle it. A provider client error other than a timeout or conflict releases the attempt. On October 8, 2026, the provider declined a manual redemption at 20% weekly usage with `nothing_to_reset` and kept the credit, so partial redemption may require usage near the limit. The setting also lets banked resets affect placement; see [Quotas, retries, and streaming](routing.md#quotas-retries-and-streaming). It defaults to `false`.
@@ -131,8 +139,10 @@ preserves the provider's `cedar_ember` block in both supported usage responses.
 The existing polling cadence and throttling backoff still apply. Reading the
 cached Claude response makes no extra provider request. The data remains tied
 to the credential's account identity and is replaced on the next successful poll.
-Clients that understand this block can show Claude reset credits. Claude
-redemption is not implemented.
+Anthropic currently answers Comradex with no grants and
+`ineligible_reason: "surface"`, meaning the requesting app is not one it shows
+resets to. That is not a zero balance: the account may still hold resets, which
+its claude.ai usage page shows. Claude redemption is not implemented.
 
 Reading usage or reset-credit availability never consumes a reset. Other
 CLIProxyAPI management operations are unsupported. Configure inference routing

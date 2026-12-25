@@ -11,6 +11,8 @@ use serde::Deserialize;
 
 const MIN_CHROME_MAJOR: u32 = 115;
 const RELEASES: &str = "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json";
+/// Where Claude shows an account's limit resets and lets its owner use one.
+pub const CLAUDE_USAGE_URL: &str = "https://claude.ai/settings/usage";
 pub const CODEX_DEVICE_URL: &str = "https://auth.openai.com/codex/device";
 
 pub fn provider_url(claude: bool) -> &'static str {

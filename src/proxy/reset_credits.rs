@@ -309,6 +309,9 @@ impl App {
 
     fn managed_reset_account(&self, name: &str) -> Result<&crate::config::AccountConfig> {
         let account = self.config.accounts.get(name).context("unknown account")?;
+        if account.is_claude() {
+            return Err(crate::reset_credits::claude_resets_error(name));
+        }
         if !matches!(account, crate::config::AccountConfig::CodexHome { .. }) {
             bail!("connect this account to a Codex login before using reset credits");
         }

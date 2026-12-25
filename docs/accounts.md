@@ -35,6 +35,8 @@ comradex account add ada --claude --browser
 comradex account login grace --browser
 # Reopen its provider website, for example to manage the subscription:
 comradex account browser grace
+# Open a Claude account's usage page, which shows its limit resets:
+comradex account browser ada --usage
 ```
 
 Once an account has a profile, later `account login <name>` commands reuse it automatically.

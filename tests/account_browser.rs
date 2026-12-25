@@ -210,6 +210,48 @@ fn claude_authorization_uses_profile_launcher_and_reports_provider_failure() {
 }
 
 #[test]
+fn claude_resets_point_to_the_usage_page_in_the_accounts_own_browser() {
+    let f = Fixture::new();
+    let name = "ada";
+    success(f.run(&["account", "add", name, "--claude", "--no-login"]));
+    for args in [
+        vec!["account", "reset-credits", name],
+        vec!["account", "reset-credits", name, "--json"],
+        vec![
+            "account",
+            "use-reset",
+            name,
+            "--credit-id",
+            "one",
+            "--confirm",
+        ],
+    ] {
+        let output = f.run(&args);
+        assert!(!output.status.success(), "{args:?}");
+        assert!(output.stdout.is_empty(), "{args:?}");
+        assert!(
+            String::from_utf8_lossy(&output.stderr)
+                .contains("comradex account browser 'ada' --usage"),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    assert!(f.browser_log().is_empty());
+    success(f.run(&["account", "browser", name, "--usage"]));
+    let log = f.browser_log();
+    assert!(log.contains(browser::CLAUDE_USAGE_URL));
+    let profile = browser::profile_path(&f.config, name).unwrap();
+    assert!(log.contains(&format!("--user-data-dir={}", profile.display())));
+    // Codex resets are listed by the CLI, so there is no page to open.
+    assert!(
+        !f.run(&["account", "browser", "grace", "--usage"])
+            .status
+            .success()
+    );
+    assert_eq!(f.browser_log(), log);
+}
+
+#[test]
 fn invalid_requests_do_not_launch_browser_or_change_configuration() {
     let f = Fixture::new();
     let original = fs::read(&f.config).unwrap();
